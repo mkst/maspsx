@@ -516,6 +516,8 @@ class MaspsxProcessor:
         self.bss_entries: dict[str, int] = {}
         self.sbss_entries: dict[str, int] = {}
         self.sdata_entries: dict[str, int] = {}
+        # Small data defined elsewhere, known only from `.extern sym, size`.
+        self.extern_sdata: dict[str, int] = {}
 
         self.comm_symbols: set[str] = set()
 
@@ -561,6 +563,18 @@ class MaspsxProcessor:
 
             if line.startswith(".extern"):
                 in_sdata = False
+                # e.g.	.extern	symbol, 4
+                # The assembler places an extern this small in small data and
+                # reaches it through $gp in one instruction, so a load from it
+                # has a delay slot that must be filled like any other.
+                try:
+                    _, var = line.split(maxsplit=1)
+                    symbol, size_str = (x.strip() for x in var.split(","))
+                    size = int(size_str)
+                    if 0 < size <= self.sdata_limit:
+                        self.extern_sdata[symbol] = size
+                except ValueError:
+                    pass
                 continue
 
             if line.startswith(".comm") or line.startswith(".lcomm"):
@@ -624,6 +638,7 @@ class MaspsxProcessor:
         self.bss_entries = {}
         self.sbss_entries = {}
         self.sdata_entries = {}
+        self.extern_sdata = {}
 
         self.preprocess_lines()
 
@@ -707,6 +722,12 @@ class MaspsxProcessor:
 
         return ""  # warn user?
 
+    def _is_external(self, symbol: str) -> bool:
+        # A symbol the linker places: common, or defined in another file.
+        # Before 2.70 the assembler reaches one through $gp only at offset 0;
+        # `symbol+N` takes the lui/%lo pair.
+        return symbol in self.comm_symbols or symbol in self.extern_sdata
+
     def _uses_gp(self, line: str) -> bool:
         if self.sdata_limit == 0 or not self.gp_allow:
             return False
@@ -716,7 +737,7 @@ class MaspsxProcessor:
             op, *rest = line.split("\t")
             if op in load_mnemonics or op in store_mnemonics:
                 (
-                    _,
+                    r_source,
                     _,
                     operand,
                     _,
@@ -725,13 +746,20 @@ class MaspsxProcessor:
 
                 if operand.count("+") == 1:
                     symbol, _ = operand.split("+")
-                    gp_allowed = self.gp_allow_offset or symbol not in self.comm_symbols
+                    gp_allowed = self.gp_allow_offset or not self._is_external(symbol)
                 else:
                     symbol = operand
                     gp_allowed = True
 
+                if r_source and symbol in self.extern_sdata:
+                    # `lbu $4,sym($2)`: an indexed access of an extern small
+                    # symbol is expanded to lui/addu/%lo and never reads $gp.
+                    return False
+
                 if gp_allowed and (
-                    symbol in self.sbss_entries or symbol in self.sdata_entries
+                    symbol in self.sbss_entries
+                    or symbol in self.sdata_entries
+                    or symbol in self.extern_sdata
                 ):
                     return True
 
@@ -1035,16 +1063,22 @@ class MaspsxProcessor:
                 elif operand.count("+") == 1:
                     symbol, offset = operand.split("+")
                     gp_rel = f"%gp_rel({symbol}+{offset})($gp)"
-                    gp_allowed = self.gp_allow_offset or symbol not in self.comm_symbols
+                    gp_allowed = self.gp_allow_offset or not self._is_external(symbol)
                 else:
                     symbol = operand
                     gp_rel = f"%gp_rel({symbol})($gp)"
                     gp_allowed = True
 
                 if gp_allowed and (
-                    symbol in self.sdata_entries or symbol in self.sbss_entries
+                    symbol in self.sdata_entries
+                    or symbol in self.sbss_entries
+                    or symbol in self.extern_sdata
                 ):
                     res.append(f"{op}\t{r_dest},{gp_rel}")
+                elif self.gp_allow and not gp_allowed and symbol in self.extern_sdata:
+                    # GNU as given -G would reach `symbol+N` through $gp.
+                    res.append(f"lui\t{r_dest},%hi({operand})")
+                    res.append(f"{op}\t{r_dest},%lo({operand})({r_dest})")
                 else:
                     res.append(line)
 
@@ -1125,7 +1159,7 @@ class MaspsxProcessor:
                 elif operand.count("+") == 1:
                     symbol, offset = operand.split("+")
                     gp_rel = f"%gp_rel({symbol}+{offset})($gp)"
-                    gp_allowed = self.gp_allow_offset or symbol not in self.comm_symbols
+                    gp_allowed = self.gp_allow_offset or not self._is_external(symbol)
                 else:
                     symbol = operand
                     gp_rel = f"%gp_rel({symbol})($gp)"
@@ -1135,9 +1169,26 @@ class MaspsxProcessor:
                     gp_allowed = False
 
                 if gp_allowed and (
-                    symbol in self.sdata_entries or symbol in self.sbss_entries
+                    symbol in self.sdata_entries
+                    or symbol in self.sbss_entries
+                    or symbol in self.extern_sdata
                 ):
                     res.append(f"{op}\t{r_dest},{gp_rel}")
+                elif (
+                    op != "la"
+                    and self.gp_allow
+                    and not gp_allowed
+                    and symbol in self.extern_sdata
+                ):
+                    # As for loads: `symbol+N` goes through $at, not $gp.
+                    res.extend(
+                        [
+                            ".set\tnoat",
+                            f"lui\t$at,%hi({operand})",
+                            f"{op}\t{r_dest},%lo({operand})($at)",
+                            ".set\tat",
+                        ]
+                    )
                 else:
                     res.append(line)
             elif is_addend and r_source:
