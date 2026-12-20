@@ -59,6 +59,7 @@ double_reg_loads = {
     "ori",
     "xor",
     "xori",
+    "addiu",
     "addu",
     "nor",
     "subu",
