@@ -545,8 +545,11 @@ class MaspsxProcessor:
                 in_sdata = False
                 continue
 
-            if line.startswith(".section") and line.endswith(".text"):
-                in_sdata = False
+            if line.startswith(".section"):
+                # e.g. `.section .sdata,"aw",@progbits`, which gcc emits for
+                # `__attribute__((section(".sdata")))`
+                section = line[len(".section") :].strip().split(",")[0]
+                in_sdata = section in (".sdata", ".sbss")
                 continue
 
             if line.startswith("#"):

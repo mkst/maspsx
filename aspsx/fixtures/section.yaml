@@ -1,0 +1,19 @@
+source: ASM/SECTION.S
+options:
+  data_limit: "-G8"
+cases:
+  "2.21": &section_2_21_expected
+    .text:
+      - "0x8F820000"  # lw          $v0, 0x0($gp)
+      - "0x3C030000"  # lui         $v1, 0x0
+      - "0x8C630000"  # lw          $v1, 0x0($v1)
+      - "0x8F840000"  # lw          $a0, 0x0($gp)
+      - "0x8F850000"  # lw          $a1, 0x0($gp)
+  "2.30": *section_2_21_expected
+  "2.34": *section_2_21_expected
+  "2.56": *section_2_21_expected
+  "2.67": *section_2_21_expected
+  "2.77": *section_2_21_expected
+  "2.79": *section_2_21_expected
+  "2.81": *section_2_21_expected
+  "2.86": *section_2_21_expected
