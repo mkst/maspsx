@@ -2,6 +2,8 @@ import unittest
 
 from maspsx import LcommAlignment, MaspsxProcessor, PassthroughProcessor
 
+from .util import strip_comments
+
 
 class TestDirectives(unittest.TestCase):
 
@@ -237,3 +239,33 @@ class TestDirectives(unittest.TestCase):
             ],
             res,
         )
+
+    def test_set_noreorder_with_space(self):
+        """
+        Inline asm may write `.set noreorder` with a space, which ASPSX
+        treats the same as gcc's tab-separated form
+        """
+        lines = [
+            "	.set noreorder",
+            "	beq	$2,$0,$L1",
+            "	addu	$3,$4,$5",
+            "	.set reorder",
+            "$L1:",
+            "	beq	$2,$0,$L2",
+            "	addu	$3,$4,$5",
+            "$L2:",
+        ]
+        expected_lines = [
+            "beq\t$2,$0,$L1",
+            "addu\t$3,$4,$5",
+            "$L1:",
+            "beq\t$2,$0,$L2",
+            "nop",
+            "addu\t$3,$4,$5",
+            "$L2:",
+        ]
+
+        mp = MaspsxProcessor(lines)
+        res = mp.process_lines()
+
+        self.assertEqual(expected_lines, strip_comments(res))

@@ -98,6 +98,13 @@ def strip_comments(line: str) -> str:
     return line.strip()
 
 
+def normalise_set_reorder(line: str) -> str:
+    # inline asm may write `.set noreorder` with a space rather than a tab
+    if match := re.match(r"^\.set\s+((?:no)?reorder)$", line):
+        return f".set\t{match.group(1)}"
+    return line
+
+
 def line_loads_from_reg(line: str, r_source: str, loads_to_reg=False) -> bool:
     """
     NOTE: Returns True even if line might use $at expansion
@@ -488,7 +495,7 @@ class MaspsxProcessor:
         gp_allow=True,
         li_small_uses_addiu=False,
     ):
-        self.lines = [x.strip() for x in lines]
+        self.lines = [normalise_set_reorder(x.strip()) for x in lines]
 
         self.sdata_limit = sdata_limit
 

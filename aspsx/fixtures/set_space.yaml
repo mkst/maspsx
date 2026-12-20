@@ -1,0 +1,23 @@
+source: ASM/SET_SPC.S
+cases:
+  "1.05": &set_space_1_05_expected
+    .text:
+      - "0x10400001"  # beqz        $v0, . + 4 + (0x1 << 2)
+      - "0x00851821"  # addu        $v1, $a0, $a1
+      - "0x10400001"  # beqz        $v0, . + 4 + (0x1 << 2)
+      - "0x00851821"  # addu        $v1, $a0, $a1
+      - "0x10400002"  # beqz        $v0, . + 4 + (0x2 << 2)
+      - "0x00000000"  # nop
+      - "0x00851821"  # addu        $v1, $a0, $a1
+  "1.07": *set_space_1_05_expected
+  "2.05": *set_space_1_05_expected
+  "2.08": *set_space_1_05_expected
+  "2.21": *set_space_1_05_expected
+  "2.30": *set_space_1_05_expected
+  "2.34": *set_space_1_05_expected
+  "2.56": *set_space_1_05_expected
+  "2.67": *set_space_1_05_expected
+  "2.77": *set_space_1_05_expected
+  "2.79": *set_space_1_05_expected
+  "2.81": *set_space_1_05_expected
+  "2.86": *set_space_1_05_expected
