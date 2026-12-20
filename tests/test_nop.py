@@ -375,6 +375,25 @@ class TestNop(unittest.TestCase):
         clean_lines = strip_comments(res)
         self.assertEqual(expected_lines, clean_lines)
 
+    def test_nop_nor_first_source(self):
+        """
+        nor reads both source registers, so a load into the first one needs a nop too
+        """
+        lines = [
+            "	lw	$2,8($4)",
+            "	nor	$2,$2,$3",
+        ]
+        expected_lines = [
+            "lw\t$2,8($4)",
+            "nop",
+            "nor\t$2,$2,$3",
+        ]
+        mp = MaspsxProcessor(lines)
+        res = mp.process_lines()
+
+        clean_lines = strip_comments(res)
+        self.assertEqual(expected_lines, clean_lines)
+
     def test_div_move_nop(self):
         """
         div followed by move with label in between

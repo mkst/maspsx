@@ -1,0 +1,22 @@
+source: ASM/NOR.S
+cases:
+  "1.05": &nor_1_05_expected
+    .text:
+      - "0x8C820000"  # lw          $v0, 0x0($a0)
+      - "0x00000000"  # nop
+      - "0x00451827"  # nor         $v1, $v0, $a1
+      - "0x8C820000"  # lw          $v0, 0x0($a0)
+      - "0x00000000"  # nop
+      - "0x00A21827"  # nor         $v1, $a1, $v0
+  "1.07": *nor_1_05_expected
+  "2.05": *nor_1_05_expected
+  "2.08": *nor_1_05_expected
+  "2.21": *nor_1_05_expected
+  "2.30": *nor_1_05_expected
+  "2.34": *nor_1_05_expected
+  "2.56": *nor_1_05_expected
+  "2.67": *nor_1_05_expected
+  "2.77": *nor_1_05_expected
+  "2.79": *nor_1_05_expected
+  "2.81": *nor_1_05_expected
+  "2.86": *nor_1_05_expected

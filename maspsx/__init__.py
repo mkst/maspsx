@@ -51,7 +51,6 @@ single_reg_loads = {
     "remu",
     "move",
     "negu",
-    "nor",
 }
 double_reg_loads = {
     "and",
@@ -61,6 +60,7 @@ double_reg_loads = {
     "xor",
     "xori",
     "addu",
+    "nor",
     "subu",
     "sll",
     "slr",
