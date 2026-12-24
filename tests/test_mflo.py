@@ -332,6 +332,28 @@ class TestMflo(unittest.TestCase):
         clean_lines = strip_comments(res)
         self.assertEqual(expected_lines, clean_lines)
 
+    def test_mflo_lui_hi_nop(self):
+        """
+        lui with a %hi operand is a single instruction and does not use $at,
+        so the nop is still required.
+        """
+        lines = [
+            "\tmflo\t$2",
+            "\tlui\t$3,%hi(some_symbol)",
+            "\tmult\t$4,$5",
+        ]
+        expected_lines = [
+            "mflo\t$2",
+            "lui\t$3,%hi(some_symbol)",
+            "nop",
+            "mult\t$4,$5",
+        ]
+        mp = MaspsxProcessor(lines)
+        res = mp.process_lines()
+
+        clean_lines = strip_comments(res)
+        self.assertEqual(expected_lines, clean_lines)
+
     def test_mflo_jump(self):
         lines = [
             "	mflo	$7",
