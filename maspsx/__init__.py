@@ -51,7 +51,6 @@ single_reg_loads = {
     "remu",
     "move",
     "negu",
-    "nor",
 }
 double_reg_loads = {
     "and",
@@ -60,7 +59,9 @@ double_reg_loads = {
     "ori",
     "xor",
     "xori",
+    "addiu",
     "addu",
+    "nor",
     "subu",
     "sll",
     "slr",
@@ -95,6 +96,13 @@ def strip_comments(line: str) -> str:
     if line.count("#") > 0:
         line = line.split("#")[0]
     return line.strip()
+
+
+def normalise_set_reorder(line: str) -> str:
+    # inline asm may write `.set noreorder` with a space rather than a tab
+    if match := re.match(r"^\.set\s+((?:no)?reorder)$", line):
+        return f".set\t{match.group(1)}"
+    return line
 
 
 def line_loads_from_reg(line: str, r_source: str, loads_to_reg=False) -> bool:
@@ -491,7 +499,7 @@ class MaspsxProcessor:
         gp_allow=True,
         li_small_uses_addiu=False,
     ):
-        self.lines = [x.strip() for x in lines]
+        self.lines = [normalise_set_reorder(x.strip()) for x in lines]
 
         self.sdata_limit = sdata_limit
 
@@ -548,8 +556,11 @@ class MaspsxProcessor:
                 in_sdata = False
                 continue
 
-            if line.startswith(".section") and line.endswith(".text"):
-                in_sdata = False
+            if line.startswith(".section"):
+                # e.g. `.section .sdata,"aw",@progbits`, which gcc emits for
+                # `__attribute__((section(".sdata")))`
+                section = line[len(".section") :].strip().split(",")[0]
+                in_sdata = section in (".sdata", ".sbss")
                 continue
 
             if line.startswith("#"):

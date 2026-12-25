@@ -1,0 +1,11 @@
+source: ASM/ADDIU_LO.S
+cases:
+  "2.67": &addiu_lo_2_67_expected
+    .text:
+      - "0x8C820000"  # lw          $v0, 0x0($a0)
+      - "0x00000000"  # nop
+      - "0x24430000"  # addiu       $v1, $v0, 0x0
+  "2.77": *addiu_lo_2_67_expected
+  "2.79": *addiu_lo_2_67_expected
+  "2.81": *addiu_lo_2_67_expected
+  "2.86": *addiu_lo_2_67_expected

@@ -375,6 +375,83 @@ class TestNop(unittest.TestCase):
         clean_lines = strip_comments(res)
         self.assertEqual(expected_lines, clean_lines)
 
+    def test_nop_nor_first_source(self):
+        """
+        nor reads both source registers, so a load into the first one needs a nop too
+        """
+        lines = [
+            "	lw	$2,8($4)",
+            "	nor	$2,$2,$3",
+        ]
+        expected_lines = [
+            "lw\t$2,8($4)",
+            "nop",
+            "nor\t$2,$2,$3",
+        ]
+        mp = MaspsxProcessor(lines)
+        res = mp.process_lines()
+
+        clean_lines = strip_comments(res)
+        self.assertEqual(expected_lines, clean_lines)
+
+    def test_nop_addiu(self):
+        """
+        We want a nop between a load and an addiu that reads the loaded register
+        """
+        lines = [
+            "	lw	$2,0($4)",
+            "	addiu	$3,$2,8",
+            "	lw	$2,0($4)",
+            "	addiu	$2,$2,-8",
+        ]
+        expected_lines = [
+            "lw\t$2,0($4)",
+            "nop",
+            "addiu\t$3,$2,8",
+            "lw\t$2,0($4)",
+            "nop",
+            "addiu\t$2,$2,-8",
+        ]
+        mp = MaspsxProcessor(lines)
+        res = mp.process_lines()
+
+        clean_lines = strip_comments(res)
+        self.assertEqual(expected_lines, clean_lines)
+
+    def test_nop_addiu_lo(self):
+        """
+        gcc emits addiu with %lo() when building an address from a loaded value
+        """
+        lines = [
+            "	lw	$11,144($sp)",
+            "	addiu	$3,$11,%lo(sym) # low",
+        ]
+        expected_lines = [
+            "lw\t$11,144($sp)",
+            "nop",
+            "addiu\t$3,$11,%lo(sym)",
+        ]
+        mp = MaspsxProcessor(lines)
+        res = mp.process_lines()
+
+        clean_lines = strip_comments(res)
+        self.assertEqual(expected_lines, clean_lines)
+
+    def test_no_nop_addiu_other_register(self):
+        lines = [
+            "	lw	$2,0($4)",
+            "	addiu	$2,$3,%lo(sym)",
+        ]
+        expected_lines = [
+            "lw\t$2,0($4)",
+            "addiu\t$2,$3,%lo(sym)",
+        ]
+        mp = MaspsxProcessor(lines)
+        res = mp.process_lines()
+
+        clean_lines = strip_comments(res)
+        self.assertEqual(expected_lines, clean_lines)
+
     def test_div_move_nop(self):
         """
         div followed by move with label in between

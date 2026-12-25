@@ -1,0 +1,22 @@
+source: ASM/ADDIU.S
+cases:
+  "1.05": &addiu_1_05_expected
+    .text:
+      - "0x8C820000"  # lw          $v0, 0x0($a0)
+      - "0x00000000"  # nop
+      - "0x24430008"  # addiu       $v1, $v0, 0x8
+      - "0x8C820000"  # lw          $v0, 0x0($a0)
+      - "0x00000000"  # nop
+      - "0x2442FFF8"  # addiu       $v0, $v0, -0x8
+  "1.07": *addiu_1_05_expected
+  "2.05": *addiu_1_05_expected
+  "2.08": *addiu_1_05_expected
+  "2.21": *addiu_1_05_expected
+  "2.30": *addiu_1_05_expected
+  "2.34": *addiu_1_05_expected
+  "2.56": *addiu_1_05_expected
+  "2.67": *addiu_1_05_expected
+  "2.77": *addiu_1_05_expected
+  "2.79": *addiu_1_05_expected
+  "2.81": *addiu_1_05_expected
+  "2.86": *addiu_1_05_expected

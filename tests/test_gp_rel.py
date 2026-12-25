@@ -270,3 +270,66 @@ class TestGpRel(unittest.TestCase):
 
         clean_lines = strip_comments(res)
         self.assertEqual(expected_lines, clean_lines[:1])
+
+    def test_gp_rel_section_sdata_with_flags(self):
+        """
+        gcc emits `.section .sdata,"aw",@progbits` for
+        `__attribute__((section(".sdata")))`, and the same for .sbss
+        """
+        lines = [
+            '	.section .sdata,"aw",@progbits',
+            "	.align	2",
+            "sdVar:",
+            "	.word	0",
+            '	.section .sbss,"aw",@progbits',
+            "	.align	2",
+            "sbVar:",
+            "	.space	4",
+            "	.text",
+            "	lw	$2,sdVar",
+            "	lw	$3,sbVar",
+        ]
+        expected_lines = [
+            "lw\t$2,%gp_rel(sdVar)($gp)",
+            "lw\t$3,%gp_rel(sbVar)($gp)",
+        ]
+
+        mp = MaspsxProcessor(
+            lines,
+            sdata_limit=8,
+        )
+        res = mp.process_lines()
+
+        clean_lines = strip_comments(res)
+        self.assertEqual(expected_lines, clean_lines[-2:])
+
+    def test_gp_rel_section_leaves_sdata(self):
+        """
+        A `.section` directive for any other section ends the .sdata block
+        """
+        lines = [
+            "	.sdata",
+            "	.align	2",
+            "sdVar:",
+            "	.word	0",
+            '	.section .data,"aw",@progbits',
+            "	.align	2",
+            "dVar:",
+            "	.word	0",
+            "	.text",
+            "	lw	$2,sdVar",
+            "	lw	$3,dVar",
+        ]
+        expected_lines = [
+            "lw\t$2,%gp_rel(sdVar)($gp)",
+            "lw\t$3,dVar",
+        ]
+
+        mp = MaspsxProcessor(
+            lines,
+            sdata_limit=8,
+        )
+        res = mp.process_lines()
+
+        clean_lines = strip_comments(res)
+        self.assertEqual(expected_lines, clean_lines[-2:])
