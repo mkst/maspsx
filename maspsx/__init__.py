@@ -187,6 +187,10 @@ def is_number(value: str) -> bool:
 def uses_at(line: str) -> bool:
     line = strip_comments(line)
 
+    # lui	$16,%hi(D_801813A4)
+    if re.match(r"^lui\s", line):
+        return False
+
     # sw	$2,%lo(s_attr)($3)
     if match := re.match(
         r"^s(?:[wbh]|w[lr])\s+(\$[a-z0-9]+),\s*%lo\(([^(]+)\)\(([^)]+)\)", line
